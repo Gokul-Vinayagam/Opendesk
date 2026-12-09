@@ -14,3 +14,5 @@
 | OpenDesk app icon                                                                             | Original OpenDesk work, MIT     |
 
 Packages in the lockfile can include transitive dependencies; their license texts remain in installed packages. Review dependency licenses when adding new phases.
+
+Fixture generator only: `pypdf` (BSD-3-Clause) and `reportlab` (BSD-style). Generated fixture content is original OpenDesk work under MIT.

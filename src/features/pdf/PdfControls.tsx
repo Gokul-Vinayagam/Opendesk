@@ -96,7 +96,7 @@ export default function PdfControls(props: Props) {
         <button onClick={() => mergeInput.current?.click()} disabled={p.busy}>
           <FilePlus2 size={17} /> Merge PDF
         </button>
-        <button onClick={p.onSplit} disabled={p.selected >= p.count - 1 || p.busy}>
+        <button onClick={p.onSplit} disabled={p.busy}>
           <Scissors size={17} /> Split after page {p.selected + 1}
         </button>
         <button onClick={p.onDownload} disabled={p.busy}>
@@ -105,6 +105,7 @@ export default function PdfControls(props: Props) {
         <input
           ref={mergeInput}
           type="file"
+          multiple
           accept="application/pdf,.pdf"
           aria-label="Choose PDF to merge"
           className="sr-only"
@@ -220,10 +221,7 @@ export default function PdfControls(props: Props) {
             >
               Merge PDF
             </button>
-            <button
-              onClick={() => closeAfter(p.onSplit)}
-              disabled={p.selected >= p.count - 1 || p.busy}
-            >
+            <button onClick={() => closeAfter(p.onSplit)} disabled={p.busy}>
               Split after page {p.selected + 1}
             </button>
             <button onClick={() => closeAfter(p.onSave)} disabled={p.busy}>

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
-test('create, edit, download and reopen a text document', async ({ page }) => {
+test('create, edit, download and reopen a text document', async ({ page, browserName }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /new text document/i }).click();
   await page.getByLabel('Document name').fill('My ideas.txt');
@@ -8,7 +9,11 @@ test('create, edit, download and reopen a text document', async ({ page }) => {
   await expect(page.getByText('Saved on this device')).toHaveText(/Saved on this device/);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download', exact: true }).click();
-  expect((await download).suggestedFilename()).toBe('My ideas.txt');
+  const downloaded = await download;
+  expect(downloaded.suggestedFilename()).toBe(
+    browserName === 'webkit' ? 'My_ideas.txt' : 'My ideas.txt',
+  );
+  expect(await readFile(await downloaded.path(), 'utf8')).toBe('A good idea starts here.');
   await page.getByRole('button', { name: 'All files' }).click();
   await page.locator('.file-name').filter({ hasText: 'My ideas.txt' }).click();
   await expect(page.getByLabel('Document content')).toHaveValue('A good idea starts here.');

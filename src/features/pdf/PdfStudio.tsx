@@ -1,38 +1,37 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  type PDFDocumentProxy,
-  type PDFDocumentLoadingTask,
-} from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { getFile, putFile, type StoredFile } from '../../lib/storage';
-import { runPdfOperation } from './workerClient';
-import type { PageRef } from './operations';
+import { useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { getFile, hasUndoVersion, undoOverwrite, type StoredFile } from '../../lib/storage';
+import type { SplitMode } from './operations';
+import { usePdfPages } from './usePdfPages';
+import { usePdfDocument } from './usePdfDocument';
+import { usePdfSearch } from './usePdfSearch';
+import { usePdfProcessing } from './usePdfProcessing';
 import PdfControls from './PdfControls';
 import PdfLayout from './PdfLayout';
-import { usePdfSearch } from './usePdfSearch';
-
-GlobalWorkerOptions.workerSrc = workerUrl;
-const asBlob = (buffer: ArrayBuffer) => new Blob([buffer], { type: 'application/pdf' });
-function download(buffer: ArrayBuffer, name: string) {
-  const url = URL.createObjectURL(asBlob(buffer));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+import PdfSaveBar from './PdfSaveBar';
+import PasswordDialog from './PasswordDialog';
+import UnsavedDialog from './UnsavedDialog';
+import MergeQueue from './MergeQueue';
+import SplitPanel from './SplitPanel';
 export default function PdfStudio() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [file, setFile] = useState<StoredFile>();
-  const [documentPdf, setDocumentPdf] = useState<PDFDocumentProxy>();
-  const [documentSource, setDocumentSource] = useState<Blob>();
-  const [pages, setPages] = useState<PageRef[]>([]);
-  const [selected, setSelected] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const [dirty, setDirty] = useState(false);
+  const [undoAvailable, setUndoAvailable] = useState(false);
+  const [mergeFiles, setMergeFiles] = useState<File[]>([]);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const allowNavigation = useRef(false);
+  const {
+    pdf,
+    source,
+    error: openError,
+    passwordRequest,
+    submit,
+    cancel: cancelPassword,
+    encrypted,
+  } = usePdfDocument(file, () => navigate('/'));
   const {
     query,
     setQuery,
@@ -41,140 +40,115 @@ export default function PdfStudio() {
     progress,
     error: searchError,
     cancel: cancelSearch,
-  } = usePdfSearch(documentPdf);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const operationAbort = useRef<AbortController>();
-  const view = useRef<HTMLDivElement>(null);
+  } = usePdfSearch(pdf);
+  const {
+    pages,
+    selected,
+    checked,
+    view,
+    setSelected,
+    selectPage,
+    toggleCheck,
+    move,
+    rotate,
+    remove,
+  } = usePdfPages(pdf, () => setDirty(true));
+  const {
+    process,
+    busy,
+    error,
+    rejectEncrypted,
+    cancel: cancelOperation,
+  } = usePdfProcessing({
+    file,
+    pages,
+    encrypted: encrypted.current,
+    onFile: setFile,
+    onSaved: () => setDirty(false),
+    onCopyNavigation: () => {
+      allowNavigation.current = true;
+    },
+  });
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && !allowNavigation.current && currentLocation.pathname !== nextLocation.pathname,
+  );
   useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  useEffect(() => {
+    allowNavigation.current = false;
     if (!id) return;
     void getFile(id).then((stored) => {
-      if (!stored) {
-        navigate('/');
-        return;
-      }
-      setFile(stored);
+      if (stored) setFile(stored);
+      else navigate('/');
     });
+    void hasUndoVersion(id).then(setUndoAvailable);
   }, [id, navigate]);
-  useEffect(() => {
-    if (!file) return;
-    let active = true;
-    let task: PDFDocumentLoadingTask | undefined;
-    void file.blob
-      .arrayBuffer()
-      .then((data) => {
-        if (!active) return undefined;
-        task = getDocument({ data: new Uint8Array(data) });
-        return task.promise;
-      })
-      .then((loaded) => {
-        if (!loaded) return;
-        if (!active) {
-          void task?.destroy();
-          return;
-        }
-        setDocumentPdf(loaded);
-        setDocumentSource(file.blob);
-        setPages(
-          Array.from({ length: loaded.numPages }, (_, index) => index).map((index) => ({
-            index,
-            rotation: 0,
-          })),
-        );
-        setSelected(0);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Could not open PDF.');
-      });
-    return () => {
-      active = false;
-      if (task) void task.destroy();
-    };
-  }, [file]);
-  const selectPage = (index: number) => {
-    setSelected(index);
-    view.current
-      ?.querySelector(`[data-position="${index}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-  const move = (direction: -1 | 1) => {
-    const target = selected + direction;
-    if (target < 0 || target >= pages.length) return;
-    setPages((current) => {
-      const next = [...current];
-      [next[selected], next[target]] = [next[target], next[selected]];
-      return next;
-    });
-    setSelected(target);
-  };
-  const rotate = () =>
-    setPages((current) =>
-      current.map((page, index) =>
-        index === selected ? { ...page, rotation: (page.rotation + 90) % 360 } : page,
-      ),
-    );
-  const remove = () => {
-    if (pages.length <= 1) return;
-    setPages((current) => current.filter((_, index) => index !== selected));
-    setSelected((current) => Math.max(0, current - 1));
-  };
-  const process = async (action: 'download' | 'save' | 'split' | 'merge', extra?: ArrayBuffer) => {
-    if (!file) return;
-    const controller = new AbortController();
-    operationAbort.current = controller;
-    setBusy(true);
-    setError('');
-    try {
-      const input = await file.blob.arrayBuffer();
-      const [arranged] = await runPdfOperation(
-        input,
-        { kind: 'arrange', pages },
-        controller.signal,
-      );
-      if (action === 'split') {
-        const parts = await runPdfOperation(
-          arranged.slice(0),
-          { kind: 'split', at: selected + 1 },
-          controller.signal,
-        );
-        parts.forEach((part, index) =>
-          download(part, `${file.name.replace(/\.pdf$/i, '')}-part-${index + 1}.pdf`),
-        );
-      } else if (action === 'merge' && extra) {
-        const [merged] = await runPdfOperation(
-          arranged.slice(0),
-          { kind: 'merge', extra },
-          controller.signal,
-        );
-        setFile({ ...file, blob: asBlob(merged), size: merged.byteLength });
-      } else if (action === 'save') {
-        const copy: StoredFile = {
-          ...file,
-          id: crypto.randomUUID(),
-          name: file.name.replace(/\.pdf$/i, '') + '-edited.pdf',
-          blob: asBlob(arranged),
-          size: arranged.byteLength,
-          updatedAt: Date.now(),
-        };
-        await putFile(copy);
-        navigate(`/pdf/${copy.id}`);
-      } else download(arranged, file.name.replace(/\.pdf$/i, '') + '-edited.pdf');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'PDF operation failed.');
-    } finally {
-      operationAbort.current = undefined;
-      setBusy(false);
-    }
-  };
   const merge = (event: ChangeEvent<HTMLInputElement>) => {
-    const other = event.target.files?.[0];
-    if (other) void other.arrayBuffer().then((bytes) => process('merge', bytes));
+    const files = Array.from(event.target.files ?? []);
+    if (files.length) setMergeFiles(files);
     event.target.value = '';
   };
-  if (!file || !documentPdf || documentSource !== file.blob)
+  const confirmMerge = async () => {
+    const succeeded = await process('merge', mergeFiles);
+    if (succeeded) {
+      setDirty(true);
+      setMergeFiles([]);
+    }
+  };
+  const save = async () => {
+    const succeeded = await process('save');
+    if (succeeded) setUndoAvailable(true);
+    return succeeded;
+  };
+  const undo = async () => {
+    if (!file) return;
+    const previous = await undoOverwrite(file.id);
+    if (previous) {
+      setFile(previous);
+      setUndoAvailable(false);
+      setDirty(false);
+    }
+  };
+  const split = (mode: SplitMode) => {
+    void process('split', mode);
+    setSplitOpen(false);
+  };
+  const leaveWithSave = () => {
+    void save().then((succeeded) => {
+      if (succeeded && blocker.state === 'blocked') blocker.proceed();
+    });
+  };
+  if (passwordRequest)
+    return (
+      <PasswordDialog
+        key={passwordRequest.attempt}
+        incorrect={passwordRequest.incorrect}
+        onSubmit={submit}
+        onCancel={cancelPassword}
+      />
+    );
+  if (!file || !pdf || source !== file.blob)
     return (
       <div className="content" role="status">
-        {error || 'Opening PDF…'}
+        {openError ? (
+          <div className="pdf-empty-error" role="alert">
+            <h2>Could not open PDF</h2>
+            <p>{openError}</p>
+            <button className="primary-button" onClick={() => navigate('/')}>
+              Back to files
+            </button>
+          </div>
+        ) : (
+          'Opening PDF…'
+        )}
       </div>
     );
   return (
@@ -189,37 +163,88 @@ export default function PdfStudio() {
         query={query}
         searching={searching}
         progress={progress}
-        total={documentPdf.numPages}
+        total={pdf.numPages}
         matches={matches.length}
         onBack={() => navigate('/')}
         onZoom={(direction) =>
           setZoom((value) => Math.max(0.5, Math.min(2, +(value + direction * 0.25).toFixed(2))))
         }
-        onSave={() => void process('save')}
-        onMove={move}
-        onRotate={rotate}
-        onDelete={remove}
+        onSave={() => {
+          void process('copy');
+        }}
+        onMove={(direction) => (encrypted.current ? rejectEncrypted() : move(direction))}
+        onRotate={() => (encrypted.current ? rejectEncrypted() : rotate())}
+        onDelete={() => (encrypted.current ? rejectEncrypted() : remove())}
         onMerge={merge}
-        onSplit={() => void process('split')}
-        onDownload={() => void process('download')}
+        onSplit={() => setSplitOpen((open) => !open)}
+        onDownload={() => {
+          void process('download');
+        }}
         onQuery={setQuery}
         onCancelSearch={cancelSearch}
         onFirstResult={() => {
           const index = pages.findIndex((page) => page.index === matches[0]);
           if (index >= 0) selectPage(index);
         }}
-        onCancelOperation={() => operationAbort.current?.abort()}
+        onCancelOperation={cancelOperation}
       />
+      <PdfSaveBar
+        dirty={dirty}
+        undoAvailable={undoAvailable}
+        busy={busy}
+        onSave={() => {
+          void save();
+        }}
+        onUndo={() => {
+          void undo();
+        }}
+      />
+      {splitOpen && (
+        <SplitPanel
+          selected={selected}
+          selectedPages={pages
+            .map((page, index) => (checked.has(page.index) ? index : -1))
+            .filter((index) => index >= 0)}
+          pageCount={pages.length}
+          onSplit={split}
+          onCancel={() => setSplitOpen(false)}
+        />
+      )}
       <PdfLayout
-        pdf={documentPdf}
+        pdf={pdf}
         pages={pages}
         selected={selected}
         zoom={zoom}
         matches={matches}
+        checkedPages={checked}
+        onToggleCheck={toggleCheck}
         view={view}
         onSelect={selectPage}
         onClickPage={setSelected}
       />
+      {mergeFiles.length > 0 && (
+        <MergeQueue
+          files={mergeFiles}
+          busy={busy}
+          error={error}
+          onChange={setMergeFiles}
+          onConfirm={() => {
+            void confirmMerge();
+          }}
+          onCancel={() => setMergeFiles([])}
+        />
+      )}
+      {blocker.state === 'blocked' && (
+        <UnsavedDialog
+          busy={busy}
+          onSave={leaveWithSave}
+          onDiscard={() => {
+            setDirty(false);
+            blocker.proceed();
+          }}
+          onCancel={() => blocker.reset()}
+        />
+      )}
     </div>
   );
 }

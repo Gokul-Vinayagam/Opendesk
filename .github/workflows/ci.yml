@@ -18,11 +18,42 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx playwright test
+  browsers:
+    name: E2E (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: Chromium
+            install: chromium
+            projects: --project=chromium --project=mobile-chrome
+          - browser: Firefox
+            install: firefox
+            projects: --project=firefox
+          - browser: WebKit
+            install: webkit
+            projects: --project=mobile-safari
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npx playwright test ${{ matrix.projects }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results-${{ matrix.browser }}
+          path: |
+            test-results
+            docs/screenshots
+
   deploy:
     if: github.event_name == 'push'
-    needs: verify
+    needs: [verify, browsers]
     runs-on: ubuntu-latest
     permissions:
       contents: read

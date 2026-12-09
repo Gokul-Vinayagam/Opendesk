@@ -7,33 +7,37 @@ export default function PdfPage({
   displayNumber,
   rotation,
   zoom,
+  containerWidth,
   onSelect,
   selected,
   thumbnail = false,
   match,
+  checked = false,
+  onCheck,
 }: {
   pdf: PDFDocumentProxy;
   pageNumber: number;
   displayNumber: number;
   rotation: number;
   zoom: number;
+  containerWidth: number;
   onSelect: () => void;
   selected: boolean;
   thumbnail?: boolean;
   match?: boolean;
+  checked?: boolean;
+  onCheck?: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const longPress = useRef<number>();
+  useEffect(() => () => window.clearTimeout(longPress.current), []);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
+  const [renderError, setRenderError] = useState(false);
   const [ratio, setRatio] = useState(1.414);
   const width = thumbnail
-    ? window.innerWidth < 768
-      ? 74
-      : 92
-    : Math.max(
-        150,
-        Math.min(900, 640 * zoom, window.innerWidth - (window.innerWidth < 768 ? 130 : 280)),
-      );
+    ? Math.max(48, Math.min(92, containerWidth))
+    : Math.max(110, Math.min(900, 640 * zoom, containerWidth - 32));
   useEffect(() => {
     const node = root.current;
     if (!node) return;
@@ -75,12 +79,12 @@ export default function PdfPage({
         });
         try {
           await task.promise;
-        } catch (error) {
-          if (active) console.error(error);
+        } catch {
+          if (active) setRenderError(true);
         }
       })
-      .catch((error: unknown) => {
-        if (active) console.error(error);
+      .catch(() => {
+        if (active) setRenderError(true);
       });
     return () => {
       active = false;
@@ -94,11 +98,31 @@ export default function PdfPage({
       style={{ width, minHeight: width * ratio }}
       data-page={pageNumber}
     >
+      {renderError && (
+        <p role="alert">This page could not be rendered. Try another copy of the PDF.</p>
+      )}
       {thumbnail ? (
-        <button aria-label={`Go to page ${displayNumber}`} onClick={onSelect}>
-          <canvas ref={canvas} aria-hidden="true" />
-          <span>{displayNumber}</span>
-        </button>
+        <>
+          <label className="pdf-thumbnail-select">
+            <span className="sr-only">Select page {displayNumber}</span>
+            <input type="checkbox" checked={checked} onChange={onCheck} />
+          </label>
+          <button
+            aria-label={`Go to page ${displayNumber}`}
+            onClick={onSelect}
+            onTouchStart={() => {
+              longPress.current = window.setTimeout(() => {
+                onCheck?.();
+                longPress.current = undefined;
+              }, 550);
+            }}
+            onTouchEnd={() => window.clearTimeout(longPress.current)}
+            onTouchCancel={() => window.clearTimeout(longPress.current)}
+          >
+            <canvas ref={canvas} aria-hidden="true" />
+            <span>{displayNumber}</span>
+          </button>
+        </>
       ) : (
         <>
           <canvas ref={canvas} aria-label={`Page ${displayNumber}`} role="img" />

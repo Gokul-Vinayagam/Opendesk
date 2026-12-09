@@ -60,12 +60,104 @@ test('merge then split PDFs with downloadable valid outputs', async ({ page }) =
     mimeType: 'application/pdf',
     buffer: Buffer.from(second),
   });
+  await page.getByRole('button', { name: 'Merge 1 PDFs' }).click();
   await expect(page.getByText('2 pages')).toBeVisible();
   const downloads: string[] = [];
   page.on('download', (item) => downloads.push(item.suggestedFilename()));
   if (await page.getByRole('button', { name: 'More PDF actions' }).isVisible())
     await page.getByRole('button', { name: 'More PDF actions' }).click();
   await page.getByRole('button', { name: 'Split after page 1' }).click();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
   await expect.poll(() => downloads.length).toBe(2);
   expect(downloads.sort()).toEqual(['first-part-1.pdf', 'first-part-2.pdf']);
+});
+
+test('warns before leaving a rotated PDF and can overwrite and undo', async ({ page }) => {
+  const document = await PDFDocument.create();
+  document.addPage([400, 600]);
+  const bytes = await document.save();
+  await page.goto('/');
+  await page.getByLabel('Choose files to open').setInputFiles({
+    name: 'changes.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(bytes),
+  });
+  await page.locator('.file-name').filter({ hasText: 'changes.pdf' }).click();
+  await expect(page.getByText('1 pages')).toBeVisible();
+  if (await page.getByRole('button', { name: 'Mobile rotate' }).isVisible())
+    await page.getByRole('button', { name: 'Mobile rotate' }).click();
+  else await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await page.getByRole('button', { name: 'All files' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Save original' }).click();
+  await expect(page.getByRole('button', { name: 'Undo last save' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo last save' }).click();
+  await expect(page.getByRole('button', { name: 'Undo last save' })).toHaveCount(0);
+});
+
+test('orders multiple PDFs before merge and extracts checked pages', async ({ page }) => {
+  const first = await PDFDocument.create();
+  first.addPage([400, 600]);
+  const second = await PDFDocument.create();
+  second.addPage([500, 600]);
+  const third = await PDFDocument.create();
+  third.addPage([600, 600]);
+  await page.goto('/');
+  await page.getByLabel('Choose files to open').setInputFiles({
+    name: 'base.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await first.save()),
+  });
+  await page.locator('.file-name').filter({ hasText: 'base.pdf' }).click();
+  await expect(page.getByText('1 pages')).toBeVisible();
+  await page.getByLabel('Choose PDF to merge').setInputFiles([
+    { name: 'second.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await second.save()) },
+    { name: 'third.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await third.save()) },
+  ]);
+  await page.getByRole('button', { name: 'Move third.pdf up' }).click();
+  await expect(page.locator('.pdf-merge-row').first()).toContainText('third.pdf');
+  await page.getByRole('button', { name: 'Merge 2 PDFs' }).click();
+  await expect(page.getByText('3 pages')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select page 2' }).check();
+  await page.getByRole('checkbox', { name: 'Select page 3' }).check();
+  if (await page.getByRole('button', { name: 'More PDF actions' }).isVisible())
+    await page.getByRole('button', { name: 'More PDF actions' }).click();
+  await page.getByRole('button', { name: 'Split after page 1' }).click();
+  await page.getByLabel('Split mode').selectOption('extract');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
+  const result = await downloaded;
+  expect(result.suggestedFilename()).toBe('base-part-1.pdf');
+  const bytes = await (await import('node:fs/promises')).readFile(await result.path());
+  const extracted = await PDFDocument.load(bytes);
+  expect(extracted.getPageCount()).toBe(2);
+  expect(extracted.getPage(0).getWidth()).toBe(600);
+  expect(extracted.getPage(1).getWidth()).toBe(500);
+});
+
+test('page canvas follows the PDF container on resize', async ({ page }) => {
+  const pdfDocument = await PDFDocument.create();
+  pdfDocument.addPage([400, 600]);
+  await page.goto('/');
+  await page.getByLabel('Choose files to open').setInputFiles({
+    name: 'width.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await pdfDocument.save()),
+  });
+  await page.locator('.file-name').filter({ hasText: 'width.pdf' }).click();
+  await expect(page.getByText('1 pages')).toBeVisible();
+  await page.setViewportSize({ width: 420, height: 820 });
+  await expect
+    .poll(() =>
+      page
+        .locator('.pdf-page:not(.thumbnail)')
+        .first()
+        .evaluate((node) => node.getBoundingClientRect().width),
+    )
+    .toBeLessThan(300);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });

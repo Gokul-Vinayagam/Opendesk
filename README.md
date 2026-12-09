@@ -12,7 +12,7 @@ A free, local-first workspace for files in your browser. Phase 1 is complete. Th
 - Install the PWA, launch it offline after its first visit, and use light, dark, AMOLED or high-contrast themes with six accent colors.
 - Use responsive desktop and mobile navigation and keyboard access. Ctrl/Cmd+K focuses file search on the home page.
 
-The app requests persistent browser storage after the first save and shows the estimated quota in Settings. Browser storage can still be cleared by the user or the operating system. Download backups of important files. Browser storage limits vary by device. Imported non-text files are retained and downloadable; editing and preview for them are planned in later phases.
+The app requests persistent browser storage after the first save and shows the estimated quota in Settings. Browser storage can still be cleared by the user or the operating system. Download backups of important files. Browser storage limits vary by device. Other imported formats are retained and downloadable; their editors are planned in later phases.
 
 ## Get started
 
@@ -37,7 +37,11 @@ npx playwright test
 
 ![PDF Studio on desktop](docs/screenshots/pdf-chromium.png)
 
-Open local PDFs with pdf.js in a Web Worker. Visible pages and thumbnails render on demand; search PDF text with progress and cancel, zoom, and select pages. Move, rotate, delete, merge, split, download, or save a new PDF copy. Page changes are processed by pdf-lib in a dedicated worker, keeping the interface responsive. Source PDFs remain intact until a new copy is saved.
+Open local PDFs with pdf.js in a Web Worker. Visible pages and thumbnails render on demand; search PDF text with progress and cancel, zoom, and select pages. Move, rotate, delete, merge, split, download, or save a new PDF copy. Page changes are processed by pdf-lib in a dedicated worker, keeping the interface responsive. Changes remain in memory until you save the original or save a separate copy.
+
+Changes show an unsaved indicator. Leaving the editor offers Save, Discard, and Cancel. Save overwrites the local original with one undo version; Save copy creates a separate file. Select thumbnails with checkboxes or a long press, then extract selected pages. Split after a page, every N pages, or by custom ranges such as `1-3,5,8-10`. Merge several PDFs and arrange them before combining them.
+
+Password-protected PDFs can be viewed after a local password prompt. The current page editor cannot decrypt them, so page operations are unavailable and show a clear explanation. **Merging or rearranging pages currently drops bookmarks and interactive form fields** from the output. Download a backup before editing a PDF that depends on those features.
 
 Annotations, signatures, forms, security, compression, outline navigation and direct text/image edits are still on the Phase 2 roadmap. Search works on PDFs with a text layer; OCR for scans is Phase 3.
 
@@ -80,9 +84,19 @@ All file content stays in IndexedDB. The service worker caches app assets, inclu
 
 The roadmap distinguishes delivered work from intended features. Opening a 100-page PDF in under three seconds is a future PDF-phase performance target, not a Phase 1 result.
 
+## Current validation
+
+The Phase 2 fixes pass local build, lint and seven unit tests. Browser checks pass on Chromium desktop/mobile (33), Firefox (16), and WebKit mobile (16): 65 passing tests, with three duplicate screenshot runs intentionally skipped. The screenshot sweep covers 360, 390, 768, 1024, 1440 and 1920 pixels. GitHub CI and Pages deployment have not yet been verified.
+
+File storage uses binary buffers for WebKit compatibility and reads older Blob records. Persistent-storage permission requests run after saving without blocking navigation or import while a browser prompt is pending.
+
+## Test fixtures
+
+Run `python3 fixtures/generate.py` to regenerate the original PDF fixtures. The script uses `pypdf` (BSD-3-Clause) and `reportlab` (BSD-style) locally; generated PDF content is original OpenDesk test material under MIT. The included PDFs cover password protection (test password `opendesk-test`), rotated pages, form fields, bookmarks, 300 pages, an image-only scan, and a truncated file.
+
 ## Deployment
 
-CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. The default Pages base path is `/opendesk/`; change `base` in `vite.config.ts` if the repository has another name. The build copies index.html to 404.html for GitHub Pages deep links.
+CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. The Pages base path follows `GITHUB_REPOSITORY` and defaults to `/opendesk/` for local deployment builds. The build copies index.html to 404.html for GitHub Pages deep links.
 
 ## License
 
