@@ -5,6 +5,7 @@ import { copyFileSync } from 'node:fs';
 
 export default defineConfig({
   base: process.env.GITHUB_PAGES === 'true' ? '/opendesk/' : '/',
+  server: { watch: { ignored: ['**/docs/screenshots/**'] } },
   plugins: [
     react(),
     {
@@ -16,6 +17,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      workbox: {
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2}'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+      },
       manifest: {
         name: 'OpenDesk',
         short_name: 'OpenDesk',

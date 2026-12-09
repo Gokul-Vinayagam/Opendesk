@@ -48,7 +48,11 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
   const create = async () => {
     const file = createTextFile();
     await putFile(file);
-    navigate(`/file/${file.id}`);
+    navigate(
+      file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+        ? `/pdf/${file.id}`
+        : `/file/${file.id}`,
+    );
   };
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -168,7 +172,13 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
               <FileCard
                 key={file.id}
                 file={file}
-                onOpen={() => navigate(`/file/${file.id}`)}
+                onOpen={() =>
+                  navigate(
+                    file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+                      ? `/pdf/${file.id}`
+                      : `/file/${file.id}`,
+                  )
+                }
                 onStar={() => void toggleStar(file)}
                 onDelete={() => setPending(file)}
               />

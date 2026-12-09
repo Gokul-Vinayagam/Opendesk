@@ -6,6 +6,7 @@ import { usePreferences } from '../lib/store';
 const Home = lazy(() => import('../features/files/Home'));
 const Document = lazy(() => import('../features/editor/Document'));
 const Settings = lazy(() => import('../features/settings/Settings'));
+const PdfStudio = lazy(() => import('../features/pdf/PdfStudio'));
 export default function App() {
   const { theme, accent, hydrate } = usePreferences();
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/starred" element={<Home starredOnly />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/file/:id" element={<Document />} />
+            <Route path="/pdf/:id" element={<PdfStudio />} />
             <Route
               path="*"
               element={

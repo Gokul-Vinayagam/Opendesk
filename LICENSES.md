@@ -1,4 +1,4 @@
-# Third-party licenses (Phase 1 direct dependencies)
+# Third-party licenses (direct dependencies)
 
 | Package                                                                                       | License                         |
 | --------------------------------------------------------------------------------------------- | ------------------------------- |
@@ -6,8 +6,8 @@
 | Zustand, idb, Lucide React                                                                    | MIT                             |
 | Vite, @vitejs/plugin-react, vite-plugin-pwa                                                   | MIT                             |
 | Tailwind CSS, PostCSS, Autoprefixer                                                           | MIT                             |
-| TypeScript, Playwright                                                                        | Apache-2.0                      |
-| Vitest, fake-indexeddb                                                                        | MIT                             |
+| pdfjs-dist, TypeScript, Playwright                                                            | Apache-2.0                      |
+| pdf-lib, Vitest, fake-indexeddb                                                               | MIT                             |
 | ESLint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh | MIT                             |
 | Prettier, Testing Library, jsdom, @types/react, @types/react-dom                              | MIT                             |
 | DM Sans, Manrope via @fontsource                                                              | SIL Open Font License 1.1 (OFL) |
