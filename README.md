@@ -70,10 +70,10 @@ The roadmap lists intended work, not currently available features. Opening a 100
 
 ## Deployment
 
-CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. The default Pages base path is `/opendesk/`; change `base` in `vite.config.ts` if the repository has another name. The build copies index.html to 404.html for GitHub Pages deep links.
+CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. Deployment builds use `/opendesk/`. A main-only build job validates asset paths and the SPA fallback, then uploads `dist` with `actions/upload-pages-artifact`; deployment depends on successful verification and upload. Pull requests do not build or deploy Pages. The build copies index.html to 404.html for GitHub Pages deep links. E2E checks use a production preview to avoid development-server reloads during editing.
 
 ## License
 
 MIT. See [LICENSE](LICENSE), [LICENSES.md](LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. The Pages base path follows the repository name.
+Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. Deployment builds use the requested lowercase `/opendesk/` base path.

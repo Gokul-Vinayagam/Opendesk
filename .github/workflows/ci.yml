@@ -20,17 +20,10 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npx playwright test
-  deploy:
-    if: github.event_name == 'push'
+  pages-build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,9 +31,28 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: GITHUB_PAGES=true npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - name: Build Pages site
+        run: GITHUB_PAGES=true npm run build
+      - name: Check Pages assets and SPA fallback
+        run: node scripts/verify-pages.mjs
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - id: deployment
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, pages-build]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy Pages
+        id: deployment
         uses: actions/deploy-pages@v4

@@ -4,10 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { copyFileSync } from 'node:fs';
 
 export default defineConfig({
-  base:
-    process.env.GITHUB_PAGES === 'true'
-      ? `/${process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'opendesk'}/`
-      : '/',
+  base: process.env.GITHUB_PAGES === 'true' ? '/opendesk/' : '/',
   server: { watch: { ignored: ['**/docs/screenshots/**'] } },
   plugins: [
     react(),
