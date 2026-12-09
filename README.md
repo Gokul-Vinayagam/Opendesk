@@ -75,3 +75,5 @@ CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` de
 ## License
 
 MIT. See [LICENSE](LICENSE), [LICENSES.md](LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. The Pages base path follows the repository name.

@@ -25,3 +25,37 @@ describe('local storage', () => {
     await removeFile(second.id);
   });
 });
+
+it('finishes saving while a storage persistence prompt is pending', async () => {
+  const pending = new Promise<boolean>(() => {});
+  const original = Object.getOwnPropertyDescriptor(navigator, 'storage');
+  Object.defineProperty(navigator, 'storage', {
+    configurable: true,
+    value: { persist: () => pending },
+  });
+  try {
+    await putSetting('persistence-requested', '');
+    const file = createTextFile('permission-pending.txt');
+    await putFile(file);
+    expect((await getFile(file.id))?.name).toBe(file.name);
+    await removeFile(file.id);
+  } finally {
+    if (original) Object.defineProperty(navigator, 'storage', original);
+    else Reflect.deleteProperty(navigator, 'storage');
+  }
+});
+
+it('preserves binary file bytes when storing buffers', async () => {
+  const bytes = new Uint8Array([0, 255, 127, 13, 10]);
+  const file = {
+    ...createTextFile('binary.pdf'),
+    type: 'application/pdf',
+    blob: new Blob([bytes]),
+    size: bytes.length,
+  };
+  await putFile(file);
+  const saved = await getFile(file.id);
+  expect(saved?.blob.type).toBe('application/pdf');
+  expect(new Uint8Array(await saved!.blob.arrayBuffer())).toEqual(bytes);
+  await removeFile(file.id);
+});

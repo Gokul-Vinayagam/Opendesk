@@ -10,8 +10,18 @@ export interface StoredFile {
   blob: Blob;
 }
 
+type StoredRecord = Omit<StoredFile, 'blob'> & { blob?: Blob; data?: ArrayBuffer };
+const encode = async ({ blob, ...file }: StoredFile): Promise<StoredRecord> => ({
+  ...file,
+  data: await blob.arrayBuffer(),
+});
+const decode = ({ data, blob, ...file }: StoredRecord): StoredFile => ({
+  ...file,
+  blob: blob ?? new Blob(data ? [data] : [], { type: file.type }),
+});
+
 interface DeskDB extends DBSchema {
-  files: { key: string; value: StoredFile; indexes: { 'by-updated': number } };
+  files: { key: string; value: StoredRecord; indexes: { 'by-updated': number } };
   settings: { key: string; value: string };
 }
 
@@ -24,15 +34,25 @@ const database = () =>
   });
 
 export async function listFiles(): Promise<StoredFile[]> {
-  return (await (await database()).getAll('files')).sort((a, b) => b.updatedAt - a.updatedAt);
+  return (await (await database()).getAll('files'))
+    .map(decode)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function getFile(id: string): Promise<StoredFile | undefined> {
-  return (await database()).get('files', id);
+  const file = await (await database()).get('files', id);
+  return file ? decode(file) : undefined;
 }
 
 export async function putFile(file: StoredFile): Promise<void> {
-  await (await database()).put('files', file);
+  const record = await encode(file);
+  await (await database()).put('files', record);
+  void requestPersistence().catch(() => {
+    /* Persistence is optional and must never block a completed save. */
+  });
+}
+
+async function requestPersistence(): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
     const db = await database();
     if (!(await db.get('settings', 'persistence-requested'))) {
