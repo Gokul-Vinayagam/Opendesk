@@ -1,0 +1,94 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { HardDrive, Menu, Settings2, ShieldCheck, Star, X } from 'lucide-react';
+import Logo from './Logo';
+export default function Shell({ children }: { children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        navigate('/?search=1');
+        window.setTimeout(() => document.getElementById('file-search')?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate]);
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
+        <div className="side-top">
+          <Logo />
+          <button
+            className="icon-button mobile-close"
+            aria-label="Close menu"
+            title="Close menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="nav-caption">WORKSPACE</div>
+        <nav aria-label="Primary navigation">
+          <NavLink to="/" end onClick={() => setMenuOpen(false)}>
+            <HardDrive size={18} /> All files
+          </NavLink>
+          <NavLink to="/starred" onClick={() => setMenuOpen(false)}>
+            <Star size={18} /> Starred
+          </NavLink>
+          <NavLink to="/settings" onClick={() => setMenuOpen(false)}>
+            <Settings2 size={18} /> Settings
+          </NavLink>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="privacy-mark">
+            <ShieldCheck size={19} />
+            <div>
+              <strong>Private by design</strong>
+              <span>Files stay on this device</span>
+            </div>
+          </div>
+          <div className="sidebar-foot">OPEN SOURCE · LOCAL FIRST</div>
+        </div>
+      </aside>
+      <div className="main-column">
+        <header className="topbar">
+          <button
+            className="icon-button menu-button"
+            aria-label="Open menu"
+            title="Open menu"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={21} />
+          </button>
+          <div className="breadcrumbs">
+            Workspace <span>/</span>{' '}
+            <strong>
+              {pathname === '/settings'
+                ? 'Settings'
+                : pathname === '/starred'
+                  ? 'Starred'
+                  : pathname.startsWith('/file/')
+                    ? 'Document'
+                    : 'All files'}
+            </strong>
+          </div>
+          <span className="topbar-badge">
+            <span className="status-dot" /> Offline ready
+          </span>
+        </header>
+        <main>{children}</main>
+      </div>
+      {menuOpen && (
+        <button
+          className="menu-overlay"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
