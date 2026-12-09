@@ -41,6 +41,19 @@ test('open, search, edit pages, save and reopen a PDF', async ({ page }) => {
   await page.getByRole('button', { name: 'Save copy' }).click();
   await expect(page.getByText('sample-edited.pdf')).toBeVisible();
   await expect(page.getByText('2 pages')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('sample-edited.pdf')).toBeVisible();
+  await expect(page.getByText('2 pages')).toBeVisible();
+  const downloaded = page.waitForEvent('download');
+  if (await page.getByRole('button', { name: 'Mobile download' }).isVisible())
+    await page.getByRole('button', { name: 'Mobile download' }).click();
+  else await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
+  const result = await downloaded;
+  const saved = await (await import('node:fs/promises')).readFile(await result.path());
+  const reopened = await PDFDocument.load(saved);
+  expect(reopened.getPageCount()).toBe(2);
+  expect(reopened.getPage(0).getRotation().angle).toBe(90);
+  expect(result.suggestedFilename()).toBe('sample-edited.pdf');
 });
 
 test('merge then split PDFs with downloadable valid outputs', async ({ page }) => {

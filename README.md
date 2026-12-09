@@ -86,7 +86,7 @@ The roadmap distinguishes delivered work from intended features. Opening a 100-p
 
 ## Current validation
 
-The Phase 2 fixes pass local build, lint and seven unit tests. Browser checks pass on Chromium desktop/mobile (33), Firefox (16), and WebKit mobile (16): 65 passing tests, with three duplicate screenshot runs intentionally skipped. The screenshot sweep covers 360, 390, 768, 1024, 1440 and 1920 pixels. GitHub CI and Pages deployment have not yet been verified.
+The Phase 2 fixes pass local build, lint and seven unit tests. Browser checks pass on Chromium desktop/mobile (33), Firefox (16), and WebKit mobile (16): 65 passing tests, with three duplicate screenshot runs intentionally skipped. The screenshot sweep covers 360, 390, 768, 1024, 1440 and 1920 pixels. The E2E suite tests a production build through Vite preview, preventing development dependency optimization from reloading a page during an edit. Save-copy coverage reloads the stored copy and verifies its exported page count and rotation. GitHub CI and Pages deployment verification is in progress.
 
 File storage uses binary buffers for WebKit compatibility and reads older Blob records. Persistent-storage permission requests run after saving without blocking navigation or import while a browser prompt is pending.
 
@@ -101,3 +101,5 @@ CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` de
 ## License
 
 MIT. See [LICENSE](LICENSE), [LICENSES.md](LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. The Pages base path follows the repository name.
