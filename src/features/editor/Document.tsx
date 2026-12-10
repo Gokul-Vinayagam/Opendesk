@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowDownToLine, ArrowLeft, Check, Clock3, File } from 'lucide-react';
-import { downloadFile, getFile, putFile, type StoredFile } from '../../lib/storage';
+import { downloadFile, putFile, type StoredFile } from '../../lib/storage';
 import { editable, fileSize } from '../../lib/fileFormat';
 
 interface Draft {
@@ -10,8 +10,8 @@ interface Draft {
   revision: number;
 }
 const journalKey = (id: string) => `opendesk-draft-${id}`;
-export default function Document() {
-  const { id } = useParams();
+export default function Document({ initialFile }: { initialFile: StoredFile }) {
+  const id = initialFile.id;
   const navigate = useNavigate();
   const [file, setFile] = useState<StoredFile>();
   const [draft, setDraft] = useState<Draft>({ name: '', text: '', revision: 0 });
@@ -58,14 +58,9 @@ export default function Document() {
   }, []);
   useEffect(() => {
     mounted.current = true;
-    if (!id) return;
-    void getFile(id).then(async (result) => {
-      if (!result) {
-        navigate('/');
-        return;
-      }
-      currentFile.current = result;
-      setFile(result);
+    let active = true;
+    const result = initialFile;
+    void (async () => {
       const initial = {
         name: result.name,
         text: editable(result) ? await result.blob.text() : '',
@@ -84,11 +79,14 @@ export default function Document() {
       } catch {
         /* A malformed draft does not hide the stored file. */
       }
+      if (!active) return;
+      currentFile.current = result;
+      setFile(result);
       currentDraft.current = initial;
       setDraft(initial);
       setStatus(initial.revision ? 'Saving…' : 'Saved on this device');
       if (initial.revision) void flush();
-    });
+    })();
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') void flush();
     };
@@ -98,12 +96,13 @@ export default function Document() {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     return () => {
+      active = false;
       mounted.current = false;
       void flush();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, [id, navigate, flush]);
+  }, [id, initialFile, flush]);
   useEffect(() => {
     if (draft.revision <= persistedRevision.current) return;
     const timer = window.setTimeout(() => {

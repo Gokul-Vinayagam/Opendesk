@@ -70,7 +70,7 @@ The roadmap lists intended work, not currently available features. Opening a 100
 
 ## Deployment
 
-CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. Deployment builds use `/opendesk/`. A main-only build job validates asset paths and the SPA fallback, then uploads `dist` with `actions/upload-pages-artifact`; deployment depends on successful verification and upload. Pull requests do not build or deploy Pages. The build creates static entry pages for `/settings/` and `/starred/`, so direct loads and refreshes return HTTP 200 on GitHub Pages. Dynamic document URLs use the copied `404.html` SPA fallback, which renders the app but retains GitHub's HTTP 404 status. E2E checks use a production preview to avoid development-server reloads during editing.
+CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. Deployment builds use `/opendesk/`. A main-only build job validates asset paths and the SPA fallback, then uploads `dist` with `actions/upload-pages-artifact`; deployment depends on successful verification and upload. Pull requests do not build or deploy Pages. The build creates static entry pages for `/settings/` and `/starred/`, so direct loads and refreshes return HTTP 200 on GitHub Pages. Documents use a static `/file/?id=<existing-id>` entry, which returns HTTP 200 for direct loads and refreshes. Stored IDs and IndexedDB data are unchanged. Old `/file/<id>` bookmarks make a full navigation to the canonical URL; the initial legacy request remains 404 on GitHub, then the canonical response is 200. Unknown IDs show a document-not-found state. E2E checks use a production preview to avoid development-server reloads during editing.
 
 ## License
 
@@ -81,3 +81,5 @@ Browser compatibility fixes: file bytes are stored as buffers, and storage persi
 CI pins Ubuntu 24.04 and runs each browser engine in a separate job. This avoids the changing `ubuntu-latest` image and lets browser dependency installations run independently.
 
 After Pages deployment succeeds, CI tests the public site on desktop and mobile with service workers disabled. It checks assets, immediate-save navigation, and HTTP 200 responses for Settings and Starred, including refresh. Live screenshots and failure traces are uploaded as `live-site-results`.
+
+Document routing checks run against production builds in Chromium, Firefox and WebKit and against GitHub Pages after deployment. With service workers disabled, they assert real HTTP 200 responses and cover direct opening, refresh, reopening, browser back/forward, unknown IDs and legacy bookmark migration.

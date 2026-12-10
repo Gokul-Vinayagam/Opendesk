@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { documentUrl } from '../../lib/documentUrl';
 import {
   ArrowUpRight,
   File,
@@ -48,7 +49,7 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
   const create = async () => {
     const file = createTextFile();
     await putFile(file);
-    navigate(`/file/${file.id}`);
+    navigate(documentUrl('file', file.id));
   };
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -168,7 +169,7 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
               <FileCard
                 key={file.id}
                 file={file}
-                onOpen={() => navigate(`/file/${file.id}`)}
+                onOpen={() => navigate(documentUrl('file', file.id))}
                 onStar={() => void toggleStar(file)}
                 onDelete={() => setPending(file)}
               />
