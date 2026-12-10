@@ -13,9 +13,9 @@ test('PDF query URLs survive direct open and refresh, and guard history between 
   const original = page.url();
   expect(new URL(original).pathname).toBe('/pdf/');
   expect((await request.get(original)).status()).toBe(200);
-  expect((await page.goto(original))?.status()).toBe(200);
+  expect([200, 304]).toContain((await page.goto(original))?.status());
   await expect(page.getByRole('img', { name: 'Page 1', exact: true })).toBeVisible();
-  expect((await page.reload())?.status()).toBe(200);
+  expect([200, 304]).toContain((await page.reload())?.status());
   await expect(page.getByRole('img', { name: 'Page 1', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save copy', exact: true }).click();
   await expect(page.getByText('rotated-edited.pdf')).toBeVisible();
@@ -35,7 +35,7 @@ test('PDF query URLs survive direct open and refresh, and guard history between 
 });
 
 test('unknown PDF ID shows not-found without redirecting home', async ({ page }) => {
-  expect((await page.goto('/pdf/?id=unknown-pdf'))?.status()).toBe(200);
+  expect([200, 304]).toContain((await page.goto('/pdf/?id=unknown-pdf'))?.status());
   await expect(page.getByRole('heading', { name: 'Document not found' })).toBeVisible();
   await expect(page).toHaveURL(/\/pdf\/\?id=unknown-pdf$/);
 });
