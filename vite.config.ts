@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 
 export default defineConfig({
   base: process.env.GITHUB_PAGES === 'true' ? '/opendesk/' : '/',
@@ -12,6 +12,10 @@ export default defineConfig({
       name: 'pages-spa-fallback',
       closeBundle() {
         copyFileSync('dist/index.html', 'dist/404.html');
+        for (const route of ['settings', 'starred']) {
+          mkdirSync(`dist/${route}`, { recursive: true });
+          copyFileSync('dist/index.html', `dist/${route}/index.html`);
+        }
       },
     },
     VitePWA({

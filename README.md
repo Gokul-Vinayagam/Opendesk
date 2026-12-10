@@ -86,7 +86,7 @@ The roadmap distinguishes delivered work from intended features. Opening a 100-p
 
 ## Current validation
 
-The Phase 2 fixes pass local build, lint and seven unit tests. Browser checks pass on Chromium desktop/mobile (33), Firefox (16), and WebKit mobile (16): 65 passing tests, with three duplicate screenshot runs intentionally skipped. The screenshot sweep covers 360, 390, 768, 1024, 1440 and 1920 pixels. The E2E suite tests a production build through Vite preview, preventing development dependency optimization from reloading a page during an edit. Save-copy coverage reloads the stored copy and verifies its exported page count and rotation. GitHub CI run #4 passed all 65 E2E checks (Chromium 33, Firefox 16, WebKit 16), plus build, lint and seven unit tests. Pages deployment remains blocked until GitHub Pages is enabled in the repository settings.
+The Phase 2 fixes pass local build, lint and seven unit tests. Browser checks pass on Chromium desktop/mobile (33), Firefox (16), and WebKit mobile (16): 65 passing tests, with three duplicate screenshot runs intentionally skipped. The screenshot sweep covers 360, 390, 768, 1024, 1440 and 1920 pixels. The E2E suite tests a production build through Vite preview, preventing development dependency optimization from reloading a page during an edit. Save-copy coverage reloads the stored copy and verifies its exported page count and rotation. GitHub CI run #4 passed all 65 E2E checks (Chromium 33, Firefox 16, WebKit 16), plus build, lint and seven unit tests. GitHub Pages is enabled; main run #5 successfully deployed commit `4e151ed`. Static entry pages now support HTTP 200 responses for Settings and Starred; dynamic document URLs retain the SPA fallback.
 
 File storage uses binary buffers for WebKit compatibility and reads older Blob records. Persistent-storage permission requests run after saving without blocking navigation or import while a browser prompt is pending.
 
@@ -96,10 +96,12 @@ Run `python3 fixtures/generate.py` to regenerate the original PDF fixtures. The 
 
 ## Deployment
 
-CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. Deployment builds use `/opendesk/`. A main-only build job validates asset paths and the SPA fallback, then uploads `dist` with `actions/upload-pages-artifact`; deployment depends on successful verification and upload. Pull requests do not build or deploy Pages. The build copies index.html to 404.html for GitHub Pages deep links. E2E checks use a production preview to avoid development-server reloads during editing.
+CI runs build, lint, unit and desktop/mobile browser checks. Pushes to `main` deploy to GitHub Pages after checks pass. Enable Pages with **GitHub Actions** as the source. Deployment builds use `/opendesk/`. A main-only build job validates asset paths and the SPA fallback, then uploads `dist` with `actions/upload-pages-artifact`; deployment depends on successful verification and upload. Pull requests do not build or deploy Pages. The build creates static entry pages for `/settings/` and `/starred/`, so direct loads and refreshes return HTTP 200 on GitHub Pages. Dynamic document URLs use the copied `404.html` SPA fallback, which renders the app but retains GitHub's HTTP 404 status. E2E checks use a production preview to avoid development-server reloads during editing.
 
 ## License
 
 MIT. See [LICENSE](LICENSE), [LICENSES.md](LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. Deployment builds use the requested lowercase `/opendesk/` base path.
+
+CI pins Ubuntu 24.04 and runs each browser engine in a separate job. This avoids the changing `ubuntu-latest` image and lets browser dependency installations run independently.
