@@ -12,7 +12,7 @@ export default defineConfig({
       name: 'pages-spa-fallback',
       closeBundle() {
         copyFileSync('dist/index.html', 'dist/404.html');
-        for (const route of ['settings', 'starred']) {
+        for (const route of ['settings', 'starred', 'file', 'pdf']) {
           mkdirSync(`dist/${route}`, { recursive: true });
           copyFileSync('dist/index.html', `dist/${route}/index.html`);
         }

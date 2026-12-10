@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { documentUrl } from '../../lib/documentUrl';
 import { overwriteFile, putFile, type StoredFile } from '../../lib/storage';
 import { runPdfOperation } from './workerClient';
 import type { PageRef, SplitMode } from './operations';
@@ -95,7 +96,7 @@ export function usePdfProcessing({
         await putFile(copy);
         onSaved();
         onCopyNavigation();
-        navigate(`/pdf/${copy.id}`);
+        navigate(documentUrl('pdf', copy.id));
       } else if (action === 'download') download(arranged, `${baseName(file.name)}-edited.pdf`);
       return true;
     } catch (cause) {

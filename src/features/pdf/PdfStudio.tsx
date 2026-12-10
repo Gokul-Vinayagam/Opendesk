@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router-dom';
-import { getFile, hasUndoVersion, undoOverwrite, type StoredFile } from '../../lib/storage';
+import { useBlocker, useNavigate } from 'react-router-dom';
+import { hasUndoVersion, undoOverwrite, type StoredFile } from '../../lib/storage';
 import type { SplitMode } from './operations';
 import { usePdfPages } from './usePdfPages';
 import { usePdfDocument } from './usePdfDocument';
@@ -13,10 +13,9 @@ import PasswordDialog from './PasswordDialog';
 import UnsavedDialog from './UnsavedDialog';
 import MergeQueue from './MergeQueue';
 import SplitPanel from './SplitPanel';
-export default function PdfStudio() {
-  const { id } = useParams();
+export default function PdfStudio({ initialFile }: { initialFile: StoredFile }) {
   const navigate = useNavigate();
-  const [file, setFile] = useState<StoredFile>();
+  const [file, setFile] = useState<StoredFile>(initialFile);
   const [zoom, setZoom] = useState(1);
   const [dirty, setDirty] = useState(false);
   const [undoAvailable, setUndoAvailable] = useState(false);
@@ -71,7 +70,10 @@ export default function PdfStudio() {
   });
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && !allowNavigation.current && currentLocation.pathname !== nextLocation.pathname,
+      dirty &&
+      !allowNavigation.current &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search),
   );
   useEffect(() => {
     if (!dirty) return;
@@ -83,22 +85,21 @@ export default function PdfStudio() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   useEffect(() => {
-    allowNavigation.current = false;
-    if (!id) return;
-    void getFile(id).then((stored) => {
-      if (stored) setFile(stored);
-      else navigate('/');
+    let active = true;
+    void hasUndoVersion(initialFile.id).then((value) => {
+      if (active) setUndoAvailable(value);
     });
-    void hasUndoVersion(id).then(setUndoAvailable);
-  }, [id, navigate]);
+    return () => {
+      active = false;
+    };
+  }, [initialFile.id]);
   const merge = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length) setMergeFiles(files);
     event.target.value = '';
   };
   const confirmMerge = async () => {
-    const succeeded = await process('merge', mergeFiles);
-    if (succeeded) {
+    if (await process('merge', mergeFiles)) {
       setDirty(true);
       setMergeFiles([]);
     }
@@ -109,7 +110,6 @@ export default function PdfStudio() {
     return succeeded;
   };
   const undo = async () => {
-    if (!file) return;
     const previous = await undoOverwrite(file.id);
     if (previous) {
       setFile(previous);

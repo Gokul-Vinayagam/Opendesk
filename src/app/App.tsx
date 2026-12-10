@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import Shell from '../components/Shell';
 import ErrorBoundary from '../components/ErrorBoundary';
+import StoredFileRoute from '../components/StoredFileRoute';
+import LegacyDocumentRoute from '../components/LegacyDocumentRoute';
 import { usePreferences } from '../lib/store';
 const Home = lazy(() => import('../features/files/Home'));
 const Document = lazy(() => import('../features/editor/Document'));
@@ -30,8 +32,24 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/starred" element={<Home starredOnly />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="/file/:id" element={<Document />} />
-            <Route path="/pdf/:id" element={<PdfStudio />} />
+            <Route
+              path="/file"
+              element={
+                <StoredFileRoute>
+                  {(file) => <Document key={file.id} initialFile={file} />}
+                </StoredFileRoute>
+              }
+            />
+            <Route path="/file/:id" element={<LegacyDocumentRoute kind="file" />} />
+            <Route
+              path="/pdf"
+              element={
+                <StoredFileRoute>
+                  {(file) => <PdfStudio key={file.id} initialFile={file} />}
+                </StoredFileRoute>
+              }
+            />
+            <Route path="/pdf/:id" element={<LegacyDocumentRoute kind="pdf" />} />
             <Route
               path="*"
               element={

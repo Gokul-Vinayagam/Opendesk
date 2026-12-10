@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { documentUrl } from '../../lib/documentUrl';
 import {
   ArrowUpRight,
   File,
@@ -50,8 +51,8 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
     await putFile(file);
     navigate(
       file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
-        ? `/pdf/${file.id}`
-        : `/file/${file.id}`,
+        ? documentUrl('pdf', file.id)
+        : documentUrl('file', file.id),
     );
   };
   const onDrop = (event: DragEvent) => {
@@ -175,8 +176,8 @@ export default function Home({ starredOnly = false }: { starredOnly?: boolean })
                 onOpen={() =>
                   navigate(
                     file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
-                      ? `/pdf/${file.id}`
-                      : `/file/${file.id}`,
+                      ? documentUrl('pdf', file.id)
+                      : documentUrl('file', file.id),
                   )
                 }
                 onStar={() => void toggleStar(file)}
