@@ -105,3 +105,5 @@ MIT. See [LICENSE](LICENSE), [LICENSES.md](LICENSES.md) and [CONTRIBUTING.md](CO
 Browser compatibility fixes: file bytes are stored as buffers, and storage persistence requests no longer block completed saves. Deployment builds use the requested lowercase `/opendesk/` base path.
 
 CI pins Ubuntu 24.04 and runs each browser engine in a separate job. This avoids the changing `ubuntu-latest` image and lets browser dependency installations run independently.
+
+After Pages deployment succeeds, CI tests the public site on desktop and mobile with service workers disabled. It checks assets, immediate-save navigation, and HTTP 200 responses for Settings and Starred, including refresh. Live screenshots and failure traces are uploaded as `live-site-results`.
