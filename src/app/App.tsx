@@ -8,6 +8,7 @@ import { usePreferences } from '../lib/store';
 const Home = lazy(() => import('../features/files/Home'));
 const Document = lazy(() => import('../features/editor/Document'));
 const Settings = lazy(() => import('../features/settings/Settings'));
+const PdfStudio = lazy(() => import('../features/pdf/PdfStudio'));
 export default function App() {
   const { theme, accent, hydrate } = usePreferences();
   useEffect(() => {
@@ -40,6 +41,15 @@ export default function App() {
               }
             />
             <Route path="/file/:id" element={<LegacyDocumentRoute kind="file" />} />
+            <Route
+              path="/pdf"
+              element={
+                <StoredFileRoute>
+                  {(file) => <PdfStudio key={file.id} initialFile={file} />}
+                </StoredFileRoute>
+              }
+            />
+            <Route path="/pdf/:id" element={<LegacyDocumentRoute kind="pdf" />} />
             <Route
               path="*"
               element={

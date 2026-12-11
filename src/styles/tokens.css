@@ -1,0 +1,97 @@
+:root {
+  font-family: 'DM Sans', Arial, sans-serif;
+  color: #252d2a;
+  background: #f8f9f6;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+}
+a {
+  text-decoration: none;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid #93b8a8;
+  outline-offset: 3px;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: Manrope, 'DM Sans', sans-serif;
+}
+h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  letter-spacing: -0.065em;
+  line-height: 1.13;
+  font-weight: 800;
+}
+h2 {
+  letter-spacing: -0.045em;
+}
+[data-accent='blue'] .app-shell {
+  --accent: #315da8;
+  --accent-soft: #edf2fb;
+}
+[data-accent='violet'] .app-shell {
+  --accent: #7150a0;
+  --accent-soft: #f2edf8;
+}
+[data-accent='coral'] .app-shell {
+  --accent: #af5747;
+  --accent-soft: #f9ede9;
+}
+[data-accent='amber'] .app-shell {
+  --accent: #936419;
+  --accent-soft: #f7f1e5;
+}
+[data-accent='teal'] .app-shell {
+  --accent: #167982;
+  --accent-soft: #e7f4f3;
+}
+[data-theme='dark'] .app-shell {
+  --surface: #252d2a;
+  --canvas: #1b211f;
+  --ink: #f1f5ef;
+  --muted: #abb7ac;
+  --border: #3c4740;
+  --accent-soft: #34483e;
+}
+[data-theme='amoled'] .app-shell {
+  --surface: #111;
+  --canvas: #000;
+  --ink: #fff;
+  --muted: #b7b7b7;
+  --border: #383838;
+  --accent-soft: #1c3329;
+}
+[data-theme='contrast'] .app-shell {
+  --surface: #fff;
+  --canvas: #fff;
+  --ink: #000;
+  --muted: #282828;
+  --border: #000;
+  --accent: #003eab;
+  --accent-soft: #e8f0ff;
+}

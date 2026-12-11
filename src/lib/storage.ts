@@ -23,13 +23,17 @@ const decode = ({ data, blob, ...file }: StoredRecord): StoredFile => ({
 interface DeskDB extends DBSchema {
   files: { key: string; value: StoredRecord; indexes: { 'by-updated': number } };
   settings: { key: string; value: string };
+  versions: { key: string; value: StoredRecord };
 }
 
 const database = () =>
-  openDB<DeskDB>('opendesk', 1, {
-    upgrade(db) {
-      db.createObjectStore('files', { keyPath: 'id' }).createIndex('by-updated', 'updatedAt');
-      db.createObjectStore('settings');
+  openDB<DeskDB>('opendesk', 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('files', { keyPath: 'id' }).createIndex('by-updated', 'updatedAt');
+        db.createObjectStore('settings');
+      }
+      if (oldVersion < 2) db.createObjectStore('versions', { keyPath: 'id' });
     },
   });
 
@@ -67,7 +71,37 @@ async function requestPersistence(): Promise<void> {
 }
 
 export async function removeFile(id: string): Promise<void> {
-  await (await database()).delete('files', id);
+  const transaction = (await database()).transaction(['files', 'versions'], 'readwrite');
+  await Promise.all([
+    transaction.objectStore('files').delete(id),
+    transaction.objectStore('versions').delete(id),
+  ]);
+  await transaction.done;
+}
+
+export async function overwriteFile(file: StoredFile): Promise<void> {
+  const record = await encode(file);
+  const transaction = (await database()).transaction(['files', 'versions'], 'readwrite');
+  const old = await transaction.objectStore('files').get(file.id);
+  if (!old) throw new Error('The original file is no longer in this workspace.');
+  await transaction.objectStore('versions').put(old);
+  await transaction.objectStore('files').put(record);
+  await transaction.done;
+}
+
+export async function undoOverwrite(id: string): Promise<StoredFile | undefined> {
+  const transaction = (await database()).transaction(['files', 'versions'], 'readwrite');
+  const prior = await transaction.objectStore('versions').get(id);
+  if (prior) {
+    await transaction.objectStore('versions').delete(id);
+    await transaction.objectStore('files').put(prior);
+  }
+  await transaction.done;
+  return prior ? decode(prior) : undefined;
+}
+
+export async function hasUndoVersion(id: string): Promise<boolean> {
+  return Boolean(await (await database()).get('versions', id));
 }
 
 export async function getSetting(key: string): Promise<string | undefined> {

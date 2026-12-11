@@ -26,6 +26,20 @@ describe('local storage', () => {
   });
 });
 
+import { overwriteFile, undoOverwrite, hasUndoVersion } from '../src/lib/storage';
+it('keeps one undo version when overwriting a file', async () => {
+  const original = createTextFile('undo.pdf');
+  await putFile(original);
+  const edited = { ...original, name: 'saved.pdf', blob: new Blob(['changed']), size: 7 };
+  await overwriteFile(edited);
+  expect((await getFile(original.id))?.name).toBe('saved.pdf');
+  expect(await hasUndoVersion(original.id)).toBe(true);
+  expect((await undoOverwrite(original.id))?.name).toBe('undo.pdf');
+  expect((await getFile(original.id))?.name).toBe('undo.pdf');
+  expect(await hasUndoVersion(original.id)).toBe(false);
+  await removeFile(original.id);
+});
+
 it('finishes saving while a storage persistence prompt is pending', async () => {
   const pending = new Promise<boolean>(() => {});
   const original = Object.getOwnPropertyDescriptor(navigator, 'storage');
